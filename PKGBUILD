@@ -181,11 +181,6 @@ _is_lto_kernel() {
     return $?
 }
 
-_is_ci_build() {
-    [[ -n "$CI" || -n "$GITHUB_RUN_ID" ]]
-    return $?
-}
-
 if _is_lto_kernel && [ "$_use_lto_suffix" = "yes"  ]; then
     _pkgsuffix=kbkernel-cachy-100e-lto
 elif ! _is_lto_kernel && [ "$_use_gcc_suffix" = "yes" ]; then
@@ -195,13 +190,13 @@ else
 fi
 
 pkgbase="linux-$_pkgsuffix"
-_major=7.3
-_minor=10
+_major=7.4
+_minor=0
 #_minorc=$((_minor+1))
 #_rcver=rc8
 pkgver=${_major}.${_minor}
-_tagrel=1
-pkgrel=1
+_tagrel=2
+pkgrel=2
 _srcname=cachyos-${_major}.${_minor}-${_tagrel}
 pkgdesc='KBkernel-cachy Linux（CachyOS 基座 + PREEMPT_RT + BORE + full LTO + x86-64-v2，关闭 Intel 无线 LAR）'
 _kernver="$pkgver-$pkgrel"
@@ -285,11 +280,15 @@ if [ "$_build_nvidia_580xx" = "yes" ]; then
     source+=("https://us.download.nvidia.com/XFree86/Linux-x86_64/${_nv_580xx_ver}/${_nv_580xx_pkg}.run"
              "${_patchsource}/misc/nvidia-580xx/0001-Enable-atomic-kernel-modesetting-by-default.patch"
              "${_patchsource}/misc/nvidia-580xx/0002-fix-hw-cursor-kde.patch"
+             "${_patchsource}/misc/nvidia-580xx/0003-Fix-build-on-Linux-7.4.patch"
              "${_patchsource}/misc/nvidia-580xx/0005-uvm-Guard-bottom-half-queue-flush-on-suspend.patch")
 fi
 
 if [[ $_autofdo = yes || $_propeller = yes ]] && ! _is_lto_kernel; then
-    _die "AutoFDO and Propeller require a Clang build. Set _use_llvm_lto=thin."
+    warning "AutoFDO and Propeller require a Clang build. Disabling them for this GCC build."
+    _autofdo=no
+    _propeller=no
+    _propeller_profiles=no
 fi
 
 # Keep the selected profiles in source so makepkg verifies their checksums.
@@ -490,11 +489,6 @@ KB_BORE_PY
 
     echo "Selecting '$_use_llvm_lto' LLVM level..."
 
-    echo "Enabling QR Code Panic"
-    scripts/config --set-str DRM_PANIC_SCREEN qr_code -e DRM_PANIC_SCREEN_QR_CODE \
-        --set-str DRM_PANIC_SCREEN_QR_CODE_URL https://panic.archlinux.org/panic_report# \
-        --set-val CONFIG_DRM_PANIC_SCREEN_QR_VERSION 40
-
     ### Select tick rate
     case "$_HZ_ticks" in
         100|250|500|600|750|1000)
@@ -542,17 +536,6 @@ KB_BORE_PY
         echo "Enabling KBUILD_CFLAGS -O3..."
         scripts/config -d CC_OPTIMIZE_FOR_PERFORMANCE \
             -e CC_OPTIMIZE_FOR_PERFORMANCE_O3
-    fi
-
-    ### CI-only stuff
-    if _is_ci_build; then
-        echo "Detected build inside CI"
-
-        scripts/config \
-            -d CC_OPTIMIZE_FOR_PERFORMANCE_O3 \
-            -e CC_OPTIMIZE_FOR_SIZE \
-            -d DEBUG_KERNEL \
-            -e DEBUG_INFO_REDUCED
     fi
 
     ### Enable bbr3
@@ -682,8 +665,7 @@ build() {
     fi
 
     make "${BUILD_FLAGS[@]}" -j"$(nproc)" all
-
-    if ! _is_ci_build && [ "$_use_debug_info" = "yes" ]; then
+    if [ "$_use_debug_info" = "yes" ]; then
         make -C tools/bpf/bpftool vmlinux.h feature-clang-bpf-co-re=1
     fi
 
@@ -790,11 +772,9 @@ _package-headers() {
     echo "Installing build files..."
     install -Dt "$builddir" -m644 .config Makefile Module.symvers System.map \
         localversion.* version vmlinux
-
-    if ! _is_ci_build && [ "$_use_debug_info" = "yes" ]; then
+    if [ "$_use_debug_info" = "yes" ]; then
         install -Dt "$builddir" -m644 tools/bpf/bpftool/vmlinux.h
     fi
-
     install -Dt "$builddir/kernel" -m644 kernel/Makefile
     install -Dt "$builddir/arch/x86" -m644 arch/x86/Makefile
     cp -t "$builddir" -a scripts
@@ -990,9 +970,9 @@ for _p in "${pkgname[@]}"; do
     }"
 done
 
-b2sums=('2b3b4456bee9b7d19fc05727e32f87cdd0fc2a13bea7101ada416947a0e44ecf7d1c5ce1034fce02a51555178cc70ea61c37949e1f5f32c75b1fefc5542fdc14'
+b2sums=('00cccaab7705f2954677955ef15732d2becb4fbcef5139b4218e8872e0dfca3941b244f6792be89569cf1515ed91943a09f7ec5e5a0adf467e3dcbf801c5f8e4'
         'SKIP'
         '41e007aa19ef7723439fa08a32ac72aef809c3ccbdf5fd39b8fd6b225ae1789fa124d46575fd82304d6ee296ccea0c822c6aafe9283a6c3921e1346977429800'
-        'c992567bd7dd8553432be496ffa1c17e2f5ebe9c7edb51945cf977e1b742dd6517c210d8843bb82744ca705efd07f8027cd7dde41b50215ebd707a34aa81462e'
-        '45179f212a3d229db3c6552d3141d153b3548c347891f011fb8ecbcb172c831e577d2e3f4f5b00aaede8a92fceba143185f09ebf5a3cb29a9c7678f98b526f62'
-        'ba1508701873c77b88ae6b40656daef76bd8b1177b2deb5acdf8c1bdde1f07b7ffc50754a995514a06b1a55c0af98297a7fa05830cee918e01bc1c909e551e4c')
+        'cb10d76ed978235db2f7db2de8a239331cf0b1bbf0482d32a5037e3602d6f9fb10a582a719ea49d53b7c15ff465e0f1a0594e61f3b235508336c67aa13f12bb4'
+        'a6c9f3dc181698d64a46ecc024aa1e0373b544b54690206595becace63f601ee01865ec0e4c55a435a22ebfd10b040bd33a3d7bcf2c0c24cafee72627c839fcb'
+        'e07f85de6e9d22232e869563ff52f6c8b52d016b47f4c3ced86aa414394f3ad467bb016a655d138ff261b8102347b90b23160342e95e5b06ea54baff26306082')
