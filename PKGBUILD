@@ -195,8 +195,8 @@ _minor=0
 #_minorc=$((_minor+1))
 #_rcver=rc8
 pkgver=${_major}.${_minor}
-_tagrel=3
-pkgrel=3
+_tagrel=5
+pkgrel=5
 _srcname=cachyos-${_major}.${_minor}-${_tagrel}
 pkgdesc='KBkernel-cachy Linux（CachyOS 基座 + PREEMPT_RT + BORE + full LTO + x86-64-v2，关闭 Intel 无线 LAR）'
 _kernver="$pkgver-$pkgrel"
@@ -245,9 +245,7 @@ validpgpkeys=(
 
 # LLVM makedepends
 if _is_lto_kernel; then
-    # pahole needs the --lang_exclude fix for merged LTO CUs to generate
-    # BTF for Rust modules
-    makedepends+=(clang llvm lld 'pahole>=1:1.32-2')
+    makedepends+=(clang llvm lld)
     source+=("${_patchsource}/misc/dkms-clang.patch")
     BUILD_FLAGS=(
         CC=clang
@@ -763,7 +761,7 @@ _package-headers() {
     if _is_lto_kernel; then
         provides+=(linux-kbkernel-cachy-lto-headers=$_kernver)
         replaces=(linux-kbkernel-cachy-lto-headers)
-        depends+=(clang llvm lld 'pahole>=1:1.32-2')
+        depends+=(clang llvm lld)
     fi
 
     cd "${_srcname}"
@@ -970,7 +968,7 @@ for _p in "${pkgname[@]}"; do
     }"
 done
 
-b2sums=('1c1fd757e0d0167a1e81e61e70db7164afa653f4cf965f9c1f379c4b06312659bdd95b1d85e0643b5dc67b72607025f640d62d5191245490b1fe1f5eb5bef188'
+b2sums=('ecfed7f5cef61be6de6b21d0c19100f978a7e6350731ae4a28c02d0d0613f16ecbec3ed1bd0c5bb05c7d119cfc22687f6a9b00d11672150eb96ff8cb070e35f3'
         'SKIP'
         '41e007aa19ef7723439fa08a32ac72aef809c3ccbdf5fd39b8fd6b225ae1789fa124d46575fd82304d6ee296ccea0c822c6aafe9283a6c3921e1346977429800'
         'cb10d76ed978235db2f7db2de8a239331cf0b1bbf0482d32a5037e3602d6f9fb10a582a719ea49d53b7c15ff465e0f1a0594e61f3b235508336c67aa13f12bb4'
